@@ -1,631 +1,676 @@
 # Employee Leave Management System
 
-A secure, database-driven full-stack application for managing employee leave requests, developed using Flask REST APIs and a separate Flask client application.
+A full-stack Employee Leave Management System developed using
+two independently runnable Flask applications: a REST API and
+a web client.
 
-## Project Overview
+The application provides secure authentication, role-based
+authorization, employee leave management, administrator
+approval workflows, server-side sessions, AJAX-driven
+interfaces, caching, structured logging and automated testing.
 
-The system enables employees to submit, view, edit and cancel eligible leave requests. Administrators can view organization-wide leave requests and approve or reject pending requests.
+## Features
 
-## Planned Architecture
+### Employee
 
-Browser → Flask Client Application → Flask REST API → SQLite Database
+- Secure login and logout.
+- Personal leave-request dashboard and status summary.
+- Create, view, edit and cancel leave requests.
+- Edit or cancel requests only while Pending.
+- View administrator decisions and comments.
+- Filter requests by status and date range.
+- Dynamic updates using jQuery AJAX.
 
-The client application communicates with the REST API through server-side HTTP requests. Browser interactions use jQuery AJAX.
+### Administrator
+
+- View all employee leave requests.
+- Filter by employee, status and date range.
+- View individual employee leave history.
+- Approve or reject Pending requests.
+- Add optional administrator comments.
+- Prevent modification of previously decided requests.
+
+## Architecture
+
+The system follows a separated client-server architecture.
+
+```text
+Browser
+   |
+   | HTML, Bootstrap, jQuery AJAX
+   | Session cookie and CSRF token
+   v
+Flask Client Application (Port 5000)
+   |
+   | HTTP requests with Bearer JWT
+   v
+Flask REST API (Port 5001)
+   |
+   | SQLAlchemy ORM
+   v
+SQLite Database
+```
+
+The browser communicates only with the Flask Client.
+The Client communicates with the REST API using HTTP requests.
+
+JWT access tokens are stored in server-side sessions and are
+never exposed to browser JavaScript.
+
+The API is the authoritative security boundary for
+authentication, role-based permissions and record ownership.
 
 ## Technology Stack
 
-- Python 3.12
-- Flask
-- Flask-SQLAlchemy
-- Flask-Migrate
-- SQLite
-- Flask-JWT-Extended
-- Flask-Session
-- Flask-WTF
-- Flask-Caching
-- HTML, CSS, Bootstrap and jQuery
-- pytest
-- Git and GitHub
+| Layer | Technology |
+|---|---|
+| Language | Python 3.12 |
+| Backend | Flask |
+| Database | SQLite |
+| ORM | Flask-SQLAlchemy |
+| Migrations | Flask-Migrate / Alembic |
+| Authentication | Flask-JWT-Extended |
+| Password hashing | Werkzeug |
+| Server-side sessions | Flask-Session / CacheLib |
+| CSRF protection | Flask-WTF |
+| API communication | Requests |
+| Frontend | Jinja2, HTML, CSS, Bootstrap 5 |
+| AJAX | jQuery |
+| Caching | Flask-Caching / SimpleCache |
+| Logging | Python logging |
+| Testing | pytest, pytest-flask |
+| API verification | Postman |
+| Version control | Git and GitHub |
 
-## Prerequisites
+## Project Structure
 
-- Python 3.12
-- Git
-- A web browser
-- Postman (optional, for manual API testing)
+```text
+employee-leave-management-system/
+├── api_app/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── config.py
+│   │   ├── extensions.py
+│   │   ├── models.py
+│   │   ├── commands.py
+│   │   ├── routes/
+│   │   ├── services/
+│   │   └── utils/
+│   ├── tests/
+│   └── run.py
+├── client_app/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── config.py
+│   │   ├── extensions.py
+│   │   ├── routes.py
+│   │   ├── services/
+│   │   ├── templates/
+│   │   └── static/
+│   ├── tests/
+│   └── run.py
+├── common/
+│   └── logging_config.py
+├── migrations/
+├── docs/
+│   └── evidence/
+├── .env.example
+├── .gitignore
+├── pytest.ini
+├── requirements.txt
+└── README.md
+```
 
-## Local Environment Setup
+## Database Design
 
-### Create a virtual environment
+The system contains exactly two core business tables.
+
+### Employee
+
+| Field | Description |
+|---|---|
+| id | Primary key |
+| full_name | Employee name |
+| email | Unique email address |
+| password_hash | Secure password hash |
+| role | Admin or Employee |
+| is_active | Account activation status |
+| created_at | Creation timestamp |
+
+### LeaveRequest
+
+| Field | Description |
+|---|---|
+| id | Primary key |
+| employee_id | Foreign key referencing Employee |
+| leave_type | Type of leave |
+| start_date | Leave start date |
+| end_date | Leave end date |
+| reason | Reason for leave |
+| status | Pending, Approved or Rejected |
+| admin_comment | Optional administrator comment |
+| created_at | Creation timestamp |
+
+### Entity Relationship
+
+```mermaid
+erDiagram
+    EMPLOYEE ||--o{ LEAVE_REQUEST : creates
+
+    EMPLOYEE {
+        int id PK
+        string full_name
+        string email UK
+        string password_hash
+        string role
+        boolean is_active
+        datetime created_at
+    }
+
+    LEAVE_REQUEST {
+        int id PK
+        int employee_id FK
+        string leave_type
+        date start_date
+        date end_date
+        text reason
+        string status
+        text admin_comment
+        datetime created_at
+    }
+```
+
+The Employee and LeaveRequest models have a bidirectional
+one-to-many SQLAlchemy relationship.
+
+Database constraints enforce unique email addresses, valid
+roles, valid statuses, valid date ranges and foreign key
+integrity. SQLite foreign key enforcement is enabled.
+
+The Alembic version table is migration metadata and is not
+a business entity.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Python 3.12 (tested with Python 3.12.10).
+- Git.
+- A modern web browser.
+- Internet access for Bootstrap and jQuery CDN resources.
+- Postman is optional for direct API verification.
+
+No external database server, Redis or Node.js installation
+is required for local execution.
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Ankita-priyadarshini/employee-leave-management-system.git
+cd employee-leave-management-system
+```
+
+### 2. Create a Virtual Environment
+
+Windows PowerShell:
 
 ```powershell
 python -m venv .venv
-```
-
-### Activate the virtual environment on Windows
-
-```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-### Install dependencies
+Linux/macOS:
 
-```powershell
-python -m pip install -r requirements.txt
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-### Configure environment variables
+### 3. Install Dependencies
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+The root requirements.txt contains the combined dependencies
+for both Flask applications and the automated test suite.
+
+### 4. Configure Environment Variables
+
+Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Replace the placeholder secret keys in `.env` with independently generated secure random values.
+Linux/macOS:
 
-Never commit the `.env` file or real credentials.
+```bash
+cp .env.example .env
+```
 
-## Planned Application Ports
+Generate three independent secret keys:
 
-| Application | URL |
-|-------------|-----|
-| Flask Client | http://127.0.0.1:5000 |
-| Flask REST API | http://127.0.0.1:5001 |
+```bash
+python -c "import secrets; print(secrets.token_hex(32)); print(secrets.token_hex(32)); print(secrets.token_hex(32))"
+```
 
-Local HTTP is intended for development only. HTTPS must be used for deployment.
+Replace the corresponding placeholders in .env with the
+generated values.
 
-## Branching Strategy
+| Variable | Local configuration |
+|---|---|
+| API_HOST | 127.0.0.1 |
+| API_PORT | 5001 |
+| API_SECRET_KEY | Independently generated secret |
+| JWT_SECRET_KEY | Independently generated secret |
+| JWT_ACCESS_TOKEN_EXPIRES | 1800 seconds |
+| DATABASE_URL | sqlite:///leave_management.db |
+| CLIENT_HOST | 127.0.0.1 |
+| CLIENT_PORT | 5000 |
+| CLIENT_SECRET_KEY | Independently generated secret |
+| API_BASE_URL | http://127.0.0.1:5001 |
+| SESSION_COOKIE_SECURE | False for local HTTP |
+| CACHE_TYPE | SimpleCache |
+| CACHE_DEFAULT_TIMEOUT | 60 seconds |
+| LOG_LEVEL | INFO |
 
-- `main`: Stable, verified implementation.
-- `development`: Active development and testing.
+The .env file must never be committed to version control.
 
-All implementation changes are committed to the development branch and merged into main after final verification.
+### 5. Initialize the Database
 
-## Development Status
+Run the existing database migrations:
 
-The Flask REST API implementation is complete for the
-required backend functionality, including database models,
-migrations, authentication, leave management, role-based
-authorization, ownership enforcement, validation, caching,
-structured logging and error handling.
-
-The backend has been verified through automated tests and
-manual Postman integration checks.
-
-The separate Flask Client application, server-side sessions,
-CSRF protection, employee and administrator interfaces,
-jQuery AJAX integration and final end-to-end verification
-are the next development milestones.
-
-## Database Design
-
-The application uses SQLite for local development and SQLAlchemy
-for object-relational mapping.
-
-### Core Business Tables
-
-- `employees`: Stores employee identity, hashed passwords, roles,
-  account status and creation timestamps.
-- `leave_requests`: Stores leave details, employee references,
-  request status and administrator comments.
-
-The tables implement a bidirectional one-to-many relationship.
-Each employee can have multiple leave requests, while each leave
-request belongs to exactly one employee.
-
-### Database Integrity
-
-- Unique employee email addresses.
-- Required fields enforced through NOT NULL constraints.
-- Valid roles restricted to Admin and Employee.
-- Valid leave statuses restricted to Pending, Approved and Rejected.
-- Start date must not exceed end date.
-- SQLite foreign key enforcement enabled for every connection.
-- Employee deletion restricted when associated leave requests exist.
-- Passwords hashed using Werkzeug security utilities.
-
-## Database Initialization
-
-Database migrations are maintained using Flask-Migrate and Alembic.
-
-Apply the committed migrations:
-
-```powershell
+```bash
 python -m flask --app api_app.app:create_app db upgrade
 ```
 
-The local database is created inside the `instance/` directory.
+Migration files are included in the repository. There is
+no need to initialize a new migration repository.
 
-The `alembic_version` table is used internally for migration tracking
-and is not a core business table.
+### 6. Create Evaluation Accounts
 
-### Creating an Administrator Account
+Create an administrator:
 
-```powershell
-python -m flask --app api_app.app:create_app create-user --role Admin
+```bash
+python -m flask --app api_app.app:create_app create-user --name "Test Admin" --email admin@example.com --role Admin
 ```
 
-Enter the full name, email address and password when prompted.
+Create two employees:
 
-### Creating Employee Accounts
+```bash
+python -m flask --app api_app.app:create_app create-user --name "Employee One" --email employee1@example.com --role Employee
 
-```powershell
-python -m flask --app api_app.app:create_app create-user --role Employee
+python -m flask --app api_app.app:create_app create-user --name "Employee Two" --email employee2@example.com --role Employee
 ```
 
-Create at least two employee accounts to demonstrate ownership
-restrictions during evaluation.
+The CLI securely prompts for passwords. Use passwords of at
+least eight characters.
 
-Passwords are entered interactively and stored only as secure hashes.
-Real credentials must never be committed to version control.
+Passwords are hashed before persistence. No default
+passwords or real credentials are committed.
 
-## Running the REST API
+### 7. Start the Applications
 
-From the project root, with the virtual environment activated:
+Open two terminals with the virtual environment activated.
 
-```powershell
+Terminal 1:
+
+```bash
 python -m api_app.run
 ```
 
-The API runs at `http://127.0.0.1:5001` by default.
+Terminal 2:
 
-### Health Check
+```bash
+python -m client_app.run
+```
+
+| Application | URL |
+|---|---|
+| REST API | http://127.0.0.1:5001 |
+| API health check | http://127.0.0.1:5001/api/health |
+| Web Client | http://127.0.0.1:5000 |
+
+Open the Web Client and sign in using an account created
+through the CLI.
+
+## REST API Reference
+
+All protected endpoints require:
+
+```text
+Authorization: Bearer <access_token>
+```
 
 | Method | Endpoint | Access |
-|--------|----------|--------|
-| GET | `/api/health` | Public |
-
-Expected response:
-
-```json
-{
-  "service": "employee-leave-api",
-  "status": "ok"
-}
-```
-
-## Automated Testing
-
-The project uses pytest and Flask's test client.
-
-Tests use an isolated in-memory SQLite database and reusable
-fixtures. The development database is not used during test execution.
-
-Run all available tests:
-
-```powershell
-python -m pytest -v
-```
-
-Run database model tests:
-
-```powershell
-python -m pytest -v api_app/tests/test_models.py
-```
-
-Run tests with concise output:
-
-```powershell
-python -m pytest -q
-```
-
-Database test coverage includes:
-
-- Database schema and foreign key enforcement.
-- Password hashing and verification.
-- Bidirectional employee-leave relationships.
-- Duplicate email rejection.
-- Invalid employee role rejection.
-- Invalid foreign key rejection.
-- Invalid leave date range rejection.
-- Invalid leave status rejection.
-- Restricted employee deletion.
-
-
-## Authentication and Authorization
-
-The REST API uses JSON Web Tokens (JWT) for authentication
-and database-backed role-based authorization.
-
-### Authentication Features
-
-- Email and password-based login.
-- Email normalization before authentication.
-- Secure password verification using Werkzeug.
-- Generic error messages for invalid credentials.
-- Inactive account authentication restrictions.
-- JWT access tokens with a 30-minute expiration period.
-- Authentication checks for protected endpoints.
-- Current account status and role retrieved from the database.
-- Reusable authentication and role-based authorization decorators.
-- Controlled JSON responses for missing, invalid and expired tokens.
-- Cache-Control: no-store for successful authentication responses.
-
-### Authentication Endpoints
-
-| Method | Endpoint | Access | Description |
-|--------|----------|--------|-------------|
-| POST | `/api/auth/login` | Public | Authenticate and issue a JWT |
-| GET | `/api/auth/me` | Authenticated | Retrieve current user details |
+|---|---|---|
+| GET | /api/health | Public |
+| POST | /api/auth/login | Public |
+| GET | /api/auth/me | Authenticated |
+| GET | /api/leaves | Admin / Employee |
+| POST | /api/leaves | Employee |
+| GET | /api/leaves/{id} | Admin / Owner |
+| PUT | /api/leaves/{id} | Employee owner, Pending |
+| DELETE | /api/leaves/{id} | Employee owner, Pending |
+| PATCH | /api/leaves/{id}/decision | Admin, Pending |
 
 ### Login Request
 
 ```json
 {
     "email": "employee1@example.com",
-    "password": "YOUR_LOCAL_PASSWORD"
+    "password": "<your-local-password>"
 }
 ```
 
-A successful login returns HTTP 200 with an access token
-and minimal user identity information.
+A successful login returns an access token and minimum user
+identity information.
 
-Protected API requests require the following HTTP header:
-
-```http
-Authorization: Bearer YOUR_ACCESS_TOKEN
-```
-
-### API Response Format
-
-Successful business API responses contain a `success` flag
-and, where applicable, `data` and `message` fields.
-
-Error responses contain a `success` flag set to false,
-a descriptive message and optional field-level validation errors.
-
-### HTTP Status Codes
-
-| Status Code | Meaning |
-|-------------|---------|
-| 200 | Successful request |
-| 400 | Invalid request or validation failure |
-| 401 | Missing or invalid authentication |
-| 403 | Insufficient permissions |
-| 404 | Resource not found |
-| 405 | HTTP method not allowed |
-| 500 | Unexpected server error |
-
-### Authentication Test Coverage
-
-- Successful Employee and Admin login.
-- Email normalization.
-- Incorrect credentials and nonexistent accounts.
-- Missing and invalid request fields.
-- Malformed JSON requests.
-- Inactive account restrictions.
-- Authenticated user retrieval.
-- Missing, invalid and expired JWT rejection.
-- Account deactivation after token issuance.
-- Database-backed role verification.
-- Consistent JSON error responses.
-
-Run authentication tests:
-
-```powershell
-python -m pytest -v api_app/tests/test_auth.py
-```
-
-### Current Automated Test Results
-
-| Test Category | Passed |
-|---------------|--------|
-| Database models | 9 |
-| Authentication | 20 |
-| Total | 105 |
-
-All 105 automated tests passed successfully.
-
-Authentication endpoints were also manually verified
-using Postman.
-
-
-## Leave Management REST APIs
-
-The API provides leave request management functionality with
-server-side authentication, role-based authorization, ownership
-enforcement and business rule validation.
-
-### Leave Management Endpoints
-
-| Method | Endpoint | Access | Description |
-|--------|----------|--------|-------------|
-| GET | `/api/leaves` | Employee / Admin | List role-scoped leave requests |
-| POST | `/api/leaves` | Employee | Create a leave request |
-| GET | `/api/leaves/{id}` | Owner / Admin | Retrieve leave details |
-| PUT | `/api/leaves/{id}` | Employee Owner | Update a Pending request |
-| DELETE | `/api/leaves/{id}` | Employee Owner | Cancel a Pending request |
-| PATCH | `/api/leaves/{id}/decision` | Admin | Approve or reject a Pending request |
-
-All leave management endpoints require a valid JWT access token.
-
-### Employee Permissions
-
-- Create leave requests for their own account.
-- View only their own leave requests.
-- Edit or cancel their own Pending requests.
-- View request status and administrator comments.
-- Cannot approve or reject leave requests.
-- Cannot modify Approved or Rejected requests.
-- Cannot override employee ID, status or admin comment
-  through create or update payloads.
-
-### Administrator Permissions
-
-- View leave requests across all employees.
-- Filter requests by status, employee and date range.
-- View individual employee leave history.
-- Approve or reject Pending requests.
-- Optionally provide an administrator comment.
-- Cannot overwrite an existing approval or rejection.
-- Cannot perform employee-only mutation operations.
-
-### Create or Update Leave Request
+### Create or Update Leave
 
 ```json
 {
     "leave_type": "Casual",
-    "start_date": "2027-01-10",
-    "end_date": "2027-01-12",
+    "start_date": "2027-04-10",
+    "end_date": "2027-04-12",
     "reason": "Personal work"
 }
 ```
-
-Supported leave types:
-
-- Casual
-- Sick
-- Annual
-- Other
-
-PUT requests require all four editable fields.
 
 ### Administrator Decision
 
 ```json
 {
     "status": "Approved",
-    "admin_comment": "Leave request reviewed and approved."
+    "admin_comment": "Leave approved."
 }
 ```
 
-Valid decision statuses are Approved and Rejected.
-The administrator comment is optional.
+### Supported Filters
 
-### Filtering Leave Requests
-
-| Query Parameter | Description |
-|-----------------|-------------|
-| `status` | Pending, Approved or Rejected |
-| `employee_id` | Filter by employee ID (Admin only) |
-| `start_date` | Lower date-range boundary |
-| `end_date` | Upper date-range boundary |
+| Parameter | Purpose |
+|---|---|
+| status | Filter by leave status |
+| employee_id | Filter by employee; Admin only |
+| start_date | Beginning of overlapping date range |
+| end_date | End of overlapping date range |
 
 Example:
 
-```http
+```text
 GET /api/leaves?status=Pending
 ```
 
-```http
-GET /api/leaves?employee_id=2
-```
+### HTTP Status Codes
 
-```http
-GET /api/leaves?start_date=2027-01-01&end_date=2027-01-31
-```
+| Code | Meaning |
+|---|---|
+| 200 | Successful operation |
+| 201 | Leave created |
+| 400 | Invalid input or business rule violation |
+| 401 | Missing, invalid or expired authentication |
+| 403 | Insufficient permissions |
+| 404 | Unknown or inaccessible resource |
+| 405 | Unsupported HTTP method |
+| 413 | Request payload too large |
+| 500 | Unexpected application error |
 
-Date-range filtering returns requests overlapping the
-specified date range. Filters can be combined.
+Responses use consistent JSON structures with success,
+message, data and validation errors where applicable.
 
-Employee list results remain restricted to the authenticated
-employee regardless of the supplied filters.
+## Client Routes
 
-### Validation and Business Rules
+| Method | Route | Purpose |
+|---|---|---|
+| GET | / | Entry point |
+| GET | /login | Login page |
+| GET | /dashboard | Protected role-aware dashboard |
+| POST | /ajax/login | Authenticate |
+| POST | /ajax/logout | Clear session |
+| GET | /ajax/leaves | Load leave requests |
+| POST | /ajax/leaves | Create request |
+| GET | /ajax/leaves/{id} | Retrieve request |
+| PUT | /ajax/leaves/{id} | Edit request |
+| DELETE | /ajax/leaves/{id} | Cancel request |
+| PATCH | /ajax/leaves/{id}/decision | Admin decision |
 
-- All required leave fields must be provided.
+Client AJAX routes forward requests to the REST API.
+The client does not directly access the database.
+
+## Business Rules and Validation
+
+- Employees can access only their own leave requests.
+- Employees cannot approve or reject requests.
+- Employees cannot inject status, employee_id or
+  admin_comment through create/update operations.
+- Administrators can view all requests.
+- Only Pending requests can be modified, cancelled or decided.
+- Approved and Rejected requests are final.
+- Leave cancellation deletes the Pending record.
+- Supported leave types: Casual, Sick, Annual and Other.
 - Dates must use YYYY-MM-DD format.
-- End date must be on or after the start date.
+- Start date must not exceed end date.
 - Same-day leave requests are permitted.
-- Reasons must contain 1 to 1000 characters after trimming.
-- Administrator comments cannot exceed 1000 characters.
-- New leave requests always have Pending status.
-- Unexpected request fields are rejected.
-- Employee ownership is determined from the authenticated user.
-- Unauthorized cross-employee record access returns HTTP 404.
-- Insufficient role permissions return HTTP 403.
-- Invalid status transitions return HTTP 400.
-- Cancellation deletes only Pending requests.
-- Approved and Rejected requests cannot be edited or cancelled.
-- No leave balance, overlap or past-date restrictions are imposed.
+- Reasons are required and limited to 1000 characters.
+- Administrator comments are optional and limited to
+  1000 characters.
+- Server-side validation remains authoritative.
 
-### Implementation Highlights
+Leave balances, holiday calendars and overlapping-leave
+restrictions are outside the required project scope.
 
-- Modular route, service and validation layers.
-- SQLAlchemy-based database operations.
-- Database-level employee ownership filtering.
-- Eager loading of employee information for leave lists.
-- Atomic conditional updates and deletes for Pending requests.
-- Protection against mass-assignment vulnerabilities.
-- Consistent JSON success and error responses.
-- Business activity and ownership-denial logging.
+## Authentication and Security
 
-### Automated Test Results
+- Werkzeug password hashing.
+- JWT authentication with a default 30-minute lifetime.
+- Active-account and current-role verification.
+- API-side role and ownership enforcement.
+- Filesystem-backed server-side client sessions.
+- Session identifier regeneration after successful login.
+- HttpOnly and SameSite=Lax session cookies.
+- Configurable Secure cookie attribute for HTTPS.
+- CSRF protection for state-changing client requests.
+- CSRF tokens included in AJAX request headers.
+- Session clearing on logout and expired API authentication.
+- Safe rendering of user-provided data using jQuery text().
+- Parameterized SQLAlchemy ORM operations.
+- Private responses protected using Cache-Control: no-store.
+- Safe error messages without internal stack traces.
+- Environment-based secret configuration.
+- No unrestricted CORS configuration.
 
-| Test Category | Passed |
-|---------------|--------|
+Logout clears the client session. Independently obtained JWTs
+remain valid until expiration unless their associated account
+is disabled. Distributed token revocation is outside the
+current local implementation.
+
+## API Caching
+
+The API uses Flask-Caching with SimpleCache.
+
+| Setting | Value |
+|---|---|
+| Cached endpoint | GET /api/leaves |
+| Default TTL | 60 seconds |
+| Cache threshold | 500 entries |
+| Invalidation | Generation-based |
+
+Cache keys include the authenticated user ID, current role,
+normalized filters and cache generation.
+
+Authentication and filter validation occur before cache access.
+Login responses and authentication tokens are never cached.
+
+The leave-list cache is invalidated after successful creation,
+update, cancellation, approval or rejection.
+
+### Demonstration
+
+1. Authenticate as an Employee.
+2. Send GET /api/leaves and observe X-Cache: MISS.
+3. Repeat within 60 seconds and observe X-Cache: HIT.
+4. Create or modify a leave request.
+5. Repeat the list request.
+6. Observe X-Cache: MISS and the updated data.
+7. Repeat to observe a new cache hit.
+
+SimpleCache is intended for single-process local execution.
+A production deployment should use a shared cache backend
+with an appropriate consistency strategy.
+
+## Application Logging
+
+Both Flask applications use reusable Python logging
+configuration with console and rotating file handlers.
+
+| Setting | Value |
+|---|---|
+| Default level | INFO |
+| Timestamp | UTC |
+| API log | logs/api.log |
+| Client log | logs/client.log |
+| Maximum file size | 1 MB |
+| Backup count | 3 |
+
+Logged events include application startup, authentication,
+authorization denials, leave activity, cache operations,
+logout, CSRF failures and unexpected errors.
+
+Business activity is logged by the API with actor and
+request identifiers.
+
+Unexpected exceptions preserve traceback locations and
+exception types while omitting raw exception messages.
+
+Passwords, password hashes, JWTs, session cookies and
+secret keys must never be logged.
+
+View logs in Windows PowerShell:
+
+```powershell
+Get-Content .\logs\api.log -Tail 40
+Get-Content .\logs\client.log -Tail 30
+```
+
+Log files are excluded from version control.
+
+## Automated Testing
+
+Both applications have dedicated pytest test suites.
+
+Tests run without starting either development server.
+
+The API tests use isolated in-memory SQLite databases,
+reusable fixtures and predictable synthetic accounts.
+
+Client tests use temporary server-side session storage and
+mock the HTTP transport to verify client behavior independently.
+
+Core API CRUD, persistence and authorization operations
+are exercised against the actual test database.
+
+### Run All Tests
+
+```bash
+python -m pytest -q
+```
+
+### Detailed Test Output
+
+```bash
+python -m pytest -v
+```
+
+### Run Individual Application Tests
+
+```bash
+python -m pytest api_app/tests -q
+python -m pytest client_app/tests -q
+```
+
+### Verified Test Results
+
+| Category | Passed |
+|---|---:|
 | Database models | 9 |
 | Authentication | 20 |
 | CRUD and validation | 33 |
 | Permissions and business rules | 43 |
 | Caching | 14 |
 | Logging and error handling | 13 |
-| Total | 132 |
+| Client routes, sessions and security | 29 |
+| Total | 161 |
 
-All 132 backend automated tests passed successfully.
+Latest verified execution:
 
-Tests use isolated databases and temporary directories
-where required, without modifying development data.
-
-
-Run the complete test suite:
-
-```powershell
-python -m pytest -v
+```text
+161 passed in 77.30s (0:01:17)
 ```
 
-Run CRUD and permission tests:
+Environment: Windows, Python 3.12.10.
 
-```powershell
-python -m pytest -v api_app/tests/test_leaves_api.py api_app/tests/test_permissions.py
-```
+The suite covers positive and negative scenarios,
+authentication, logout, ownership, role enforcement,
+validation, database integrity, cache invalidation,
+logging, CSRF and client error handling.
 
-Tests use an isolated in-memory SQLite database and do not
-require either Flask development server to be running.
+Browser AJAX workflows have also been manually exercised.
 
-### Manual API Verification
+## Demonstration and Evidence
 
-18 Postman integration checks were completed successfully,
-covering:
+Screenshots are available in the docs/evidence/ directory.
 
-- Employee and Admin authentication.
-- Leave creation, retrieval, listing and updates.
-- Cross-employee access restrictions.
-- Unauthorized approval attempts.
-- Invalid date validation.
-- Administrator approval and status filtering.
-- Employee visibility of administrator decisions.
-- Approved request modification restrictions.
-- Pending request cancellation and deletion verification.
+The evaluation workflow includes:
 
-Manual integration tests use synthetic accounts and leave
-requests in the local development database.
+1. Initialize the database and verify both related tables.
+2. Start the API and separate Flask Client.
+3. Log in as an Employee.
+4. Create a leave and observe its AJAX-driven appearance.
+5. Edit or cancel a Pending request.
+6. Demonstrate denial of cross-employee access.
+7. Log in as Admin and review employee requests.
+8. Approve or reject a Pending request.
+9. Verify the updated status from the Employee dashboard.
+10. Demonstrate logout and protected-route enforcement.
+11. Demonstrate cache hits and mutation invalidation.
+12. Inspect structured application logs.
+13. Execute the automated test suite.
 
-## API Caching
+## Version Control
 
-The API uses Flask-Caching with SimpleCache to improve
-repeated leave-list read operations.
+The project uses two Git branches:
 
-### Cache Configuration
+- development: incremental implementation and testing.
+- main: finalized submission-ready implementation.
 
-| Setting | Value |
-|---------|-------|
-| Cache backend | SimpleCache |
-| Default TTL | 60 seconds |
-| Cache threshold | 500 entries |
-| Cached endpoint | GET /api/leaves |
-| Invalidation strategy | Generation-based invalidation |
+Development milestones are recorded through meaningful
+Git commits.
 
-### Cache Security
+Generated databases, virtual environments, session files,
+environment secrets, logs and test caches are excluded
+from version control.
 
-- Authentication and filter validation execute before cache access.
-- Cache keys include the authenticated user ID, current role,
-  normalized filters and cache generation.
-- Employee and Admin cache entries are isolated.
-- Empty result sets are cached correctly.
-- Authentication responses and JWTs are never cached.
-- Private HTTP responses use Cache-Control: no-store.
+## Deployment Considerations
 
-### Cache Invalidation
+The provided configuration is intended for local classroom
+evaluation using Flask development servers.
 
-The leave-list cache is invalidated after successful:
+Production deployment should use HTTPS, secure cookies,
+a production WSGI server, shared session/cache storage,
+appropriate rate limiting and managed secret configuration.
 
-- Leave creation.
-- Leave modification.
-- Leave cancellation.
-- Administrator approval.
-- Administrator rejection.
+## Project Status
 
-Failed or unauthorized mutations do not invalidate the cache.
+The required Flask API and Client functionality has been
+implemented and tested, including database migrations,
+authentication, leave management, administrator workflows,
+AJAX integration, server-side sessions, CSRF protection,
+caching, logging and automated tests.
 
-Generation-based invalidation makes previous cache entries
-inaccessible through current cache keys. Old entries expire
-automatically according to their TTL.
+## Author
 
-### Demonstrating Cache Behaviour
+Ankita Priyadarshini
 
-1. Authenticate as an Employee.
-2. Send GET /api/leaves.
-3. Verify the X-Cache: MISS response header.
-4. Repeat the request within 60 seconds.
-5. Verify X-Cache: HIT.
-6. Create or update a leave request.
-7. Repeat GET /api/leaves.
-8. Verify X-Cache: MISS and confirm the updated data.
-9. Repeat the request to verify a new cache hit.
-
-SimpleCache is intended for single-process local execution.
-A production deployment should use a shared cache backend,
-such as Redis, with an appropriate consistency strategy.
-
-## Application Logging
-
-The API uses Python logging with a reusable logging
-configuration in common/logging_config.py.
-
-### Logging Configuration
-
-| Setting | Value |
-|---------|-------|
-| Default level | INFO |
-| Timestamp | UTC |
-| Output | Console and rotating log file |
-| API log file | logs/api.log |
-| Maximum file size | 1 MB |
-| Backup count | 3 |
-| Encoding | UTF-8 |
-
-### Logged Events
-
-- Application startup.
-- Successful and failed authentication.
-- Missing, invalid and expired authentication tokens.
-- Role-based authorization denials.
-- Record ownership violations.
-- Leave creation, update, cancellation, approval and rejection.
-- Invalid leave status transitions.
-- Cache hits, misses and invalidation.
-- HTTP errors and unexpected application exceptions.
-
-Passwords, password hashes, JWTs, session cookies and secret
-keys must not be included in application logs.
-
-Unexpected exception logs preserve traceback locations and
-exception types while omitting raw exception messages.
-
-Log files are excluded from version control.
-
-### Viewing Logs
-
-From the project root in Windows PowerShell:
-
-```powershell
-Get-Content .\logs\api.log -Tail 40
-```
-
-To monitor new log entries:
-
-```powershell
-Get-Content .\logs\api.log -Tail 20 -Wait
-```
-
-## Error Handling and Security
-
-- Consistent JSON success and error responses.
-- Safe messages for unexpected server errors.
-- Database rollback after unexpected application exceptions.
-- Standard HTTP error header preservation.
-- Authorization-header-based JWT authentication.
-- SQL parameter hiding in the development configuration.
-- Maximum request body size of 1 MB.
-- No-store headers for private API responses.
-
-## Backend Verification Evidence
-
-Backend execution screenshots are available in docs/evidence/.
-
-| Evidence | File |
-|----------|------|
-| Cache hit | 01_cache_hit.png |
-| Cache invalidation | 02_cache_invalidation.png |
-| Structured API logging | 03_api_logging.png |
-| Automated test execution | 04_backend_pytest_results.png |
+Flask Full-Stack Graded Assignment
