@@ -86,3 +86,58 @@ def pending_leave(app, test_users):
         db.session.commit()
 
         return leave.id
+
+
+@pytest.fixture
+def employee_token(client, test_users):
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "employee1@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    assert response.status_code == 200
+
+    return response.get_json()["data"]["access_token"]
+
+
+@pytest.fixture
+def employee2_token(client, test_users):
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "employee2@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    assert response.status_code == 200
+
+    return response.get_json()["data"]["access_token"]
+
+
+@pytest.fixture
+def admin_token(client, test_users):
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "admin@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    assert response.status_code == 200
+
+    return response.get_json()["data"]["access_token"]
+
+
+@pytest.fixture
+def auth_headers():
+    def build_headers(token):
+        return {
+            "Authorization": f"Bearer {token}"
+        }
+
+    return build_headers

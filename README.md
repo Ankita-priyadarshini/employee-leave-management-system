@@ -82,12 +82,15 @@ All implementation changes are committed to the development branch and merged in
 
 ## Development Status
 
-Project initialization, API application foundation, database models,
-database migrations and account creation are implemented.
-Authentication endpoints, leave management APIs, client application,
-caching, logging and additional automated tests will be added
-incrementally.
+Project initialization, database models, migrations, account
+creation, JWT authentication endpoints, reusable authorization
+decorators and automated database and authentication tests
+are implemented.
 
+Leave management APIs, record ownership enforcement,
+server-side client sessions, user interfaces, caching,
+structured logging and additional tests will be implemented
+incrementally.
 
 ## Database Design
 
@@ -212,3 +215,101 @@ Database test coverage includes:
 - Invalid leave date range rejection.
 - Invalid leave status rejection.
 - Restricted employee deletion.
+
+
+## Authentication and Authorization
+
+The REST API uses JSON Web Tokens (JWT) for authentication
+and database-backed role-based authorization.
+
+### Authentication Features
+
+- Email and password-based login.
+- Email normalization before authentication.
+- Secure password verification using Werkzeug.
+- Generic error messages for invalid credentials.
+- Inactive account authentication restrictions.
+- JWT access tokens with a 30-minute expiration period.
+- Authentication checks for protected endpoints.
+- Current account status and role retrieved from the database.
+- Reusable authentication and role-based authorization decorators.
+- Controlled JSON responses for missing, invalid and expired tokens.
+- Cache-Control: no-store for successful authentication responses.
+
+### Authentication Endpoints
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/auth/login` | Public | Authenticate and issue a JWT |
+| GET | `/api/auth/me` | Authenticated | Retrieve current user details |
+
+### Login Request
+
+```json
+{
+    "email": "employee1@example.com",
+    "password": "YOUR_LOCAL_PASSWORD"
+}
+```
+
+A successful login returns HTTP 200 with an access token
+and minimal user identity information.
+
+Protected API requests require the following HTTP header:
+
+```http
+Authorization: Bearer YOUR_ACCESS_TOKEN
+```
+
+### API Response Format
+
+Successful business API responses contain a `success` flag
+and, where applicable, `data` and `message` fields.
+
+Error responses contain a `success` flag set to false,
+a descriptive message and optional field-level validation errors.
+
+### HTTP Status Codes
+
+| Status Code | Meaning |
+|-------------|---------|
+| 200 | Successful request |
+| 400 | Invalid request or validation failure |
+| 401 | Missing or invalid authentication |
+| 403 | Insufficient permissions |
+| 404 | Resource not found |
+| 405 | HTTP method not allowed |
+| 500 | Unexpected server error |
+
+### Authentication Test Coverage
+
+- Successful Employee and Admin login.
+- Email normalization.
+- Incorrect credentials and nonexistent accounts.
+- Missing and invalid request fields.
+- Malformed JSON requests.
+- Inactive account restrictions.
+- Authenticated user retrieval.
+- Missing, invalid and expired JWT rejection.
+- Account deactivation after token issuance.
+- Database-backed role verification.
+- Consistent JSON error responses.
+
+Run authentication tests:
+
+```powershell
+python -m pytest -v api_app/tests/test_auth.py
+```
+
+### Current Automated Test Results
+
+| Test Category | Passed |
+|---------------|--------|
+| Database models | 9 |
+| Authentication | 20 |
+| Total | 29 |
+
+All 29 automated tests passed successfully.
+
+Authentication endpoints were also manually verified
+using Postman.

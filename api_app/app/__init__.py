@@ -32,8 +32,13 @@ def create_app(test_config=None):
     from . import models
 
     from .commands import register_commands
+    from .routes.auth import auth_bp
+    from .utils.errors import register_error_handlers
 
     register_commands(app)
+    register_error_handlers(app)
+
+    app.register_blueprint(auth_bp)
 
     @app.get("/api/health")
     def health_check():
