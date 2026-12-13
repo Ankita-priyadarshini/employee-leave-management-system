@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta name="csrf-token"
+          content="{{ csrf_token() }}">
+
+    <title>
+        {% block title %}Leave Management{% endblock %}
+    </title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                Employee Leave Management
+            </a>
+        </div>
+    </nav>
+
+    <main class="container py-5">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        $.ajaxSetup({
+            beforeSend: function(xhr, settings) {
+                if (
+                    !/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type)
+                    && !settings.crossDomain
+                ) {
+                    xhr.setRequestHeader(
+                        "X-CSRFToken",
+                        $('meta[name="csrf-token"]').attr("content")
+                    );
+                }
+            }
+        });
+
+        $(document).ajaxError(function(event, xhr, settings) {
+            if (
+                xhr.status === 401
+                && settings.url !== "/ajax/login"
+            ) {
+                window.location.href = "/login";
+            }
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    {% block scripts %}{% endblock %}
+
+</body>
+</html>
