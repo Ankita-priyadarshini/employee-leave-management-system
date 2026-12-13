@@ -141,3 +141,48 @@ def auth_headers():
         }
 
     return build_headers
+
+@pytest.fixture
+def valid_leave_payload():
+    return {
+        "leave_type": "Casual",
+        "start_date": "2027-01-10",
+        "end_date": "2027-01-12",
+        "reason": "Personal work"
+    }
+
+
+@pytest.fixture
+def other_employee_leave(app, test_users):
+    with app.app_context():
+        leave = LeaveRequest(
+            employee_id=test_users["employee2"],
+            leave_type="Sick",
+            start_date=date(2027, 1, 15),
+            end_date=date(2027, 1, 17),
+            reason="Medical appointment"
+        )
+
+        db.session.add(leave)
+        db.session.commit()
+
+        return leave.id
+
+
+@pytest.fixture
+def approved_leave(app, test_users):
+    with app.app_context():
+        leave = LeaveRequest(
+            employee_id=test_users["employee1"],
+            leave_type="Annual",
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 15),
+            reason="Family vacation",
+            status="Approved",
+            admin_comment="Approved for vacation"
+        )
+
+        db.session.add(leave)
+        db.session.commit()
+
+        return leave.id

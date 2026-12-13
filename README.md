@@ -83,14 +83,17 @@ All implementation changes are committed to the development branch and merged in
 ## Development Status
 
 Project initialization, database models, migrations, account
-creation, JWT authentication endpoints, reusable authorization
-decorators and automated database and authentication tests
-are implemented.
+creation, JWT authentication, leave management REST APIs,
+role-based authorization, ownership enforcement, input
+validation and business rules are implemented.
 
-Leave management APIs, record ownership enforcement,
-server-side client sessions, user interfaces, caching,
-structured logging and additional tests will be implemented
-incrementally.
+All 105 automated tests and 18 manual Postman integration
+checks have passed.
+
+API caching, comprehensive logging, the separate Flask
+client application, server-side sessions, CSRF protection,
+jQuery AJAX interfaces and final integration testing will
+be implemented incrementally.
 
 ## Database Design
 
@@ -307,9 +310,187 @@ python -m pytest -v api_app/tests/test_auth.py
 |---------------|--------|
 | Database models | 9 |
 | Authentication | 20 |
-| Total | 29 |
+| Total | 105 |
 
-All 29 automated tests passed successfully.
+All 105 automated tests passed successfully.
 
 Authentication endpoints were also manually verified
 using Postman.
+
+
+## Leave Management REST APIs
+
+The API provides leave request management functionality with
+server-side authentication, role-based authorization, ownership
+enforcement and business rule validation.
+
+### Leave Management Endpoints
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/leaves` | Employee / Admin | List role-scoped leave requests |
+| POST | `/api/leaves` | Employee | Create a leave request |
+| GET | `/api/leaves/{id}` | Owner / Admin | Retrieve leave details |
+| PUT | `/api/leaves/{id}` | Employee Owner | Update a Pending request |
+| DELETE | `/api/leaves/{id}` | Employee Owner | Cancel a Pending request |
+| PATCH | `/api/leaves/{id}/decision` | Admin | Approve or reject a Pending request |
+
+All leave management endpoints require a valid JWT access token.
+
+### Employee Permissions
+
+- Create leave requests for their own account.
+- View only their own leave requests.
+- Edit or cancel their own Pending requests.
+- View request status and administrator comments.
+- Cannot approve or reject leave requests.
+- Cannot modify Approved or Rejected requests.
+- Cannot override employee ID, status or admin comment
+  through create or update payloads.
+
+### Administrator Permissions
+
+- View leave requests across all employees.
+- Filter requests by status, employee and date range.
+- View individual employee leave history.
+- Approve or reject Pending requests.
+- Optionally provide an administrator comment.
+- Cannot overwrite an existing approval or rejection.
+- Cannot perform employee-only mutation operations.
+
+### Create or Update Leave Request
+
+```json
+{
+    "leave_type": "Casual",
+    "start_date": "2027-01-10",
+    "end_date": "2027-01-12",
+    "reason": "Personal work"
+}
+```
+
+Supported leave types:
+
+- Casual
+- Sick
+- Annual
+- Other
+
+PUT requests require all four editable fields.
+
+### Administrator Decision
+
+```json
+{
+    "status": "Approved",
+    "admin_comment": "Leave request reviewed and approved."
+}
+```
+
+Valid decision statuses are Approved and Rejected.
+The administrator comment is optional.
+
+### Filtering Leave Requests
+
+| Query Parameter | Description |
+|-----------------|-------------|
+| `status` | Pending, Approved or Rejected |
+| `employee_id` | Filter by employee ID (Admin only) |
+| `start_date` | Lower date-range boundary |
+| `end_date` | Upper date-range boundary |
+
+Example:
+
+```http
+GET /api/leaves?status=Pending
+```
+
+```http
+GET /api/leaves?employee_id=2
+```
+
+```http
+GET /api/leaves?start_date=2027-01-01&end_date=2027-01-31
+```
+
+Date-range filtering returns requests overlapping the
+specified date range. Filters can be combined.
+
+Employee list results remain restricted to the authenticated
+employee regardless of the supplied filters.
+
+### Validation and Business Rules
+
+- All required leave fields must be provided.
+- Dates must use YYYY-MM-DD format.
+- End date must be on or after the start date.
+- Same-day leave requests are permitted.
+- Reasons must contain 1 to 1000 characters after trimming.
+- Administrator comments cannot exceed 1000 characters.
+- New leave requests always have Pending status.
+- Unexpected request fields are rejected.
+- Employee ownership is determined from the authenticated user.
+- Unauthorized cross-employee record access returns HTTP 404.
+- Insufficient role permissions return HTTP 403.
+- Invalid status transitions return HTTP 400.
+- Cancellation deletes only Pending requests.
+- Approved and Rejected requests cannot be edited or cancelled.
+- No leave balance, overlap or past-date restrictions are imposed.
+
+### Implementation Highlights
+
+- Modular route, service and validation layers.
+- SQLAlchemy-based database operations.
+- Database-level employee ownership filtering.
+- Eager loading of employee information for leave lists.
+- Atomic conditional updates and deletes for Pending requests.
+- Protection against mass-assignment vulnerabilities.
+- Consistent JSON success and error responses.
+- Business activity and ownership-denial logging.
+
+### Automated Test Results
+
+| Test Category | Passed |
+|---------------|--------|
+| Database models | 9 |
+| Authentication | 20 |
+| CRUD and validation | 33 |
+| Permissions and business rules | 43 |
+| Total | 105 |
+
+All 105 automated tests passed successfully.
+
+Execution time: 61.19 seconds.
+
+Run the complete test suite:
+
+```powershell
+python -m pytest -v
+```
+
+Run CRUD and permission tests:
+
+```powershell
+python -m pytest -v api_app/tests/test_leaves_api.py api_app/tests/test_permissions.py
+```
+
+Tests use an isolated in-memory SQLite database and do not
+require either Flask development server to be running.
+
+### Manual API Verification
+
+18 Postman integration checks were completed successfully,
+covering:
+
+- Employee and Admin authentication.
+- Leave creation, retrieval, listing and updates.
+- Cross-employee access restrictions.
+- Unauthorized approval attempts.
+- Invalid date validation.
+- Administrator approval and status filtering.
+- Employee visibility of administrator decisions.
+- Approved request modification restrictions.
+- Pending request cancellation and deletion verification.
+
+Manual integration tests use synthetic accounts and leave
+requests in the local development database.
