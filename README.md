@@ -82,18 +82,19 @@ All implementation changes are committed to the development branch and merged in
 
 ## Development Status
 
-Project initialization, database models, migrations, account
-creation, JWT authentication, leave management REST APIs,
-role-based authorization, ownership enforcement, input
-validation and business rules are implemented.
+The Flask REST API implementation is complete for the
+required backend functionality, including database models,
+migrations, authentication, leave management, role-based
+authorization, ownership enforcement, validation, caching,
+structured logging and error handling.
 
-All 105 automated tests and 18 manual Postman integration
-checks have passed.
+The backend has been verified through automated tests and
+manual Postman integration checks.
 
-API caching, comprehensive logging, the separate Flask
-client application, server-side sessions, CSRF protection,
-jQuery AJAX interfaces and final integration testing will
-be implemented incrementally.
+The separate Flask Client application, server-side sessions,
+CSRF protection, employee and administrator interfaces,
+jQuery AJAX integration and final end-to-end verification
+are the next development milestones.
 
 ## Database Design
 
@@ -456,11 +457,15 @@ employee regardless of the supplied filters.
 | Authentication | 20 |
 | CRUD and validation | 33 |
 | Permissions and business rules | 43 |
-| Total | 105 |
+| Caching | 14 |
+| Logging and error handling | 13 |
+| Total | 132 |
 
-All 105 automated tests passed successfully.
+All 132 backend automated tests passed successfully.
 
-Execution time: 61.19 seconds.
+Tests use isolated databases and temporary directories
+where required, without modifying development data.
+
 
 Run the complete test suite:
 
@@ -494,3 +499,133 @@ covering:
 
 Manual integration tests use synthetic accounts and leave
 requests in the local development database.
+
+## API Caching
+
+The API uses Flask-Caching with SimpleCache to improve
+repeated leave-list read operations.
+
+### Cache Configuration
+
+| Setting | Value |
+|---------|-------|
+| Cache backend | SimpleCache |
+| Default TTL | 60 seconds |
+| Cache threshold | 500 entries |
+| Cached endpoint | GET /api/leaves |
+| Invalidation strategy | Generation-based invalidation |
+
+### Cache Security
+
+- Authentication and filter validation execute before cache access.
+- Cache keys include the authenticated user ID, current role,
+  normalized filters and cache generation.
+- Employee and Admin cache entries are isolated.
+- Empty result sets are cached correctly.
+- Authentication responses and JWTs are never cached.
+- Private HTTP responses use Cache-Control: no-store.
+
+### Cache Invalidation
+
+The leave-list cache is invalidated after successful:
+
+- Leave creation.
+- Leave modification.
+- Leave cancellation.
+- Administrator approval.
+- Administrator rejection.
+
+Failed or unauthorized mutations do not invalidate the cache.
+
+Generation-based invalidation makes previous cache entries
+inaccessible through current cache keys. Old entries expire
+automatically according to their TTL.
+
+### Demonstrating Cache Behaviour
+
+1. Authenticate as an Employee.
+2. Send GET /api/leaves.
+3. Verify the X-Cache: MISS response header.
+4. Repeat the request within 60 seconds.
+5. Verify X-Cache: HIT.
+6. Create or update a leave request.
+7. Repeat GET /api/leaves.
+8. Verify X-Cache: MISS and confirm the updated data.
+9. Repeat the request to verify a new cache hit.
+
+SimpleCache is intended for single-process local execution.
+A production deployment should use a shared cache backend,
+such as Redis, with an appropriate consistency strategy.
+
+## Application Logging
+
+The API uses Python logging with a reusable logging
+configuration in common/logging_config.py.
+
+### Logging Configuration
+
+| Setting | Value |
+|---------|-------|
+| Default level | INFO |
+| Timestamp | UTC |
+| Output | Console and rotating log file |
+| API log file | logs/api.log |
+| Maximum file size | 1 MB |
+| Backup count | 3 |
+| Encoding | UTF-8 |
+
+### Logged Events
+
+- Application startup.
+- Successful and failed authentication.
+- Missing, invalid and expired authentication tokens.
+- Role-based authorization denials.
+- Record ownership violations.
+- Leave creation, update, cancellation, approval and rejection.
+- Invalid leave status transitions.
+- Cache hits, misses and invalidation.
+- HTTP errors and unexpected application exceptions.
+
+Passwords, password hashes, JWTs, session cookies and secret
+keys must not be included in application logs.
+
+Unexpected exception logs preserve traceback locations and
+exception types while omitting raw exception messages.
+
+Log files are excluded from version control.
+
+### Viewing Logs
+
+From the project root in Windows PowerShell:
+
+```powershell
+Get-Content .\logs\api.log -Tail 40
+```
+
+To monitor new log entries:
+
+```powershell
+Get-Content .\logs\api.log -Tail 20 -Wait
+```
+
+## Error Handling and Security
+
+- Consistent JSON success and error responses.
+- Safe messages for unexpected server errors.
+- Database rollback after unexpected application exceptions.
+- Standard HTTP error header preservation.
+- Authorization-header-based JWT authentication.
+- SQL parameter hiding in the development configuration.
+- Maximum request body size of 1 MB.
+- No-store headers for private API responses.
+
+## Backend Verification Evidence
+
+Backend execution screenshots are available in docs/evidence/.
+
+| Evidence | File |
+|----------|------|
+| Cache hit | 01_cache_hit.png |
+| Cache invalidation | 02_cache_invalidation.png |
+| Structured API logging | 03_api_logging.png |
+| Automated test execution | 04_backend_pytest_results.png |

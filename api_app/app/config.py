@@ -31,4 +31,20 @@ class Config:
         os.getenv("CACHE_DEFAULT_TIMEOUT", "60")
     )
 
+    CACHE_THRESHOLD = 500
+
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+    LOG_DIR = BASE_DIR / "logs"
+
+    LOG_MAX_BYTES = 1024 * 1024
+
+    LOG_BACKUP_COUNT = 3
+
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "hide_parameters": True
+    }
+
+    JWT_TOKEN_LOCATION = ["headers"]
+
+    MAX_CONTENT_LENGTH = 1024 * 1024

@@ -2,6 +2,11 @@ from flask import Blueprint, request, g, current_app
 
 from ..services import leave_service
 
+from ..services.cache_service import (
+    get_cached_leaves,
+    invalidate_leave_cache
+)
+
 from ..utils.security import (
     authenticated_user_required,
     roles_required
@@ -61,6 +66,16 @@ def log_leave_event(event, leave_id):
     )
 
 
+def log_business_rule_denial(leave_id, action):
+    current_app.logger.warning(
+        "event=business_rule_denied "
+        "actor_id=%s request_id=%s "
+        "action=%s reason=not_pending",
+        g.current_employee.id,
+        leave_id,
+        action
+    )
+
 @leaves_bp.get("")
 @authenticated_user_required
 def list_leave_requests():
@@ -78,15 +93,19 @@ def list_leave_requests():
             errors
         )
 
-    leaves = leave_service.list_leaves(
+    data, cache_status = get_cached_leaves(
         employee,
         filters
     )
 
-    return success_response(
-        data=[leave.to_dict() for leave in leaves]
+    response, status_code = success_response(
+        data=data
     )
 
+    response.headers["X-Cache"] = cache_status
+    response.headers["Cache-Control"] = "no-store"
+
+    return response, status_code
 
 @leaves_bp.post("")
 @roles_required("Employee")
@@ -106,6 +125,8 @@ def create_leave_request():
         g.current_employee.id,
         data
     )
+
+    invalidate_leave_cache()
 
     log_leave_event("leave_created", leave.id)
 
@@ -150,6 +171,11 @@ def update_leave_request(leave_id):
         )
 
     if leave.status != "Pending":
+        log_business_rule_denial(
+            leave_id,
+            "update"
+        )
+
         return error_response(
             "Only Pending requests can be edited.",
             400
@@ -178,6 +204,8 @@ def update_leave_request(leave_id):
             400
         )
 
+    invalidate_leave_cache()
+    
     log_leave_event("leave_updated", leave_id)
 
     return success_response(
@@ -198,6 +226,11 @@ def cancel_leave_request(leave_id):
         )
 
     if leave.status != "Pending":
+        log_business_rule_denial(
+            leave_id,
+            "cancel"
+        )
+
         return error_response(
             "Only Pending requests can be cancelled.",
             400
@@ -213,6 +246,8 @@ def cancel_leave_request(leave_id):
             "The request is no longer available for cancellation.",
             400
         )
+
+    invalidate_leave_cache()
 
     log_leave_event("leave_cancelled", leave_id)
 
@@ -234,6 +269,11 @@ def decide_leave_request(leave_id):
         )
 
     if leave.status != "Pending":
+        log_business_rule_denial(
+            leave_id,
+            "decision"
+        )
+
         return error_response(
             "Only Pending requests can be approved or rejected.",
             400
@@ -260,6 +300,8 @@ def decide_leave_request(leave_id):
             "The request has already been processed or removed.",
             400
         )
+
+    invalidate_leave_cache()
 
     log_leave_event(
         f"leave_{data['status'].lower()}",
