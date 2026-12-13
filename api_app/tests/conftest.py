@@ -1,0 +1,88 @@
+from datetime import date
+
+import pytest
+from sqlalchemy.pool import StaticPool
+
+from api_app.app import create_app
+from api_app.app.extensions import db
+from api_app.app.models import Employee, LeaveRequest
+
+
+@pytest.fixture
+def app():
+    application = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "SQLALCHEMY_ENGINE_OPTIONS": {
+            "poolclass": StaticPool,
+            "connect_args": {
+                "check_same_thread": False
+            }
+        },
+        "SECRET_KEY": "test-only-api-secret-key-not-for-production",
+        "JWT_SECRET_KEY": "test-only-jwt-secret-key-not-for-production",
+        "CACHE_TYPE": "SimpleCache",
+        "CACHE_DEFAULT_TIMEOUT": 60
+    })
+
+    with application.app_context():
+        db.create_all()
+
+    yield application
+
+    with application.app_context():
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+@pytest.fixture
+def test_users(app):
+    users = {}
+
+    accounts = [
+        ("admin", "Test Admin", "admin@example.com", "Admin"),
+        ("employee1", "Employee One", "employee1@example.com", "Employee"),
+        ("employee2", "Employee Two", "employee2@example.com", "Employee")
+    ]
+
+    with app.app_context():
+        for key, name, email, role in accounts:
+            user = Employee(
+                full_name=name,
+                email=email,
+                role=role,
+                is_active=True
+            )
+
+            user.set_password("TestPassword123!")
+
+            db.session.add(user)
+            db.session.flush()
+
+            users[key] = user.id
+
+        db.session.commit()
+
+    return users
+
+
+@pytest.fixture
+def pending_leave(app, test_users):
+    with app.app_context():
+        leave = LeaveRequest(
+            employee_id=test_users["employee1"],
+            leave_type="Casual",
+            start_date=date(2027, 1, 10),
+            end_date=date(2027, 1, 12),
+            reason="Personal work"
+        )
+
+        db.session.add(leave)
+        db.session.commit()
+
+        return leave.id
